@@ -1,0 +1,1572 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>두 마을 미션 게임</title>
+<!-- Pretendard 웹폰트 로드 -->
+<link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #0e1622);
+  --ink: light-dark(#14213a, #e8eef7);
+  --mute: light-dark(#55627a, #9fb0c8);
+  --navy: #1f4e86;
+  --line: light-dark(#d9e1ec, #2a3a52);
+  --panel: light-dark(#f3f6fa, #162233);
+  --sun: #FFC000;
+  --sunink: light-dark(#8a5d00, #FFC000);
+  --sunbg: light-dark(#FFF2CC, #2a2208);
+  --wind: light-dark(#0b7f8a, #3cc6cf);
+  --windbg: light-dark(#e6f6f7, #0f2629);
+  --acc: light-dark(#d9480f, #ff8a4c);
+  --pub: light-dark(#6a4bc4, #a993ff);
+}
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; }
+
+* { box-sizing: border-box; min-width: 0; }
+html, body { margin: 0; }
+html { overflow: hidden; }
+html.fitscroll { overflow-y: auto; overflow-x: hidden; }
+
+#fitbox { position: relative; width: 100%; overflow: hidden; }
+#fit { position: absolute; left: 0; top: 0; transform-origin: 0 0; container: fit / inline-size; }
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 17px/1.55 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, "Helvetica Neue", "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+  overflow-x: clip;
+  word-break: keep-all;
+}
+
+/* 헤더 및 상단 내비게이션 */
+header {
+  background: var(--navy);
+  color: #fff;
+  padding: 18px max(calc(3 * var(--vw, 1vw)), 16px);
+}
+header .in {
+  max-width: none;
+  margin: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  align-items: center;
+  justify-content: space-between;
+}
+h1 {
+  font-size: clamp(28px, calc(3.6 * var(--vw, 1vw)), 44px);
+  line-height: 1.05;
+  margin: 0;
+  font-weight: 800;
+}
+header p { margin: 4px 0 0; opacity: .85; font-size: 15px; }
+
+nav { display: flex; gap: 8px; flex-wrap: wrap; }
+nav button {
+  background: transparent;
+  color: #fff;
+  border: 2px solid rgba(255, 255, 255, .5);
+  border-radius: 999px;
+  padding: 10px 18px;
+  font: inherit;
+  font-weight: 700;
+  min-height: 44px;
+  cursor: pointer;
+}
+nav button:disabled { opacity: .45; cursor: default; }
+nav button[aria-pressed=true] {
+  background: #fff;
+  color: var(--navy);
+  border-color: #fff;
+}
+
+/* 메인 레이아웃 및 반응형 컨테이너 쿼리 */
+main {
+  max-width: none;
+  margin: auto;
+  padding: 20px max(calc(3 * var(--vw, 1vw)), 16px) 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 250px;
+  gap: 18px;
+  align-items: start;
+}
+main > section { grid-column: 1; grid-row: 1; container-type: inline-size; }
+main > #s0 { grid-column: 1 / -1; }
+
+@container (max-width: 760px) {
+  .vs { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; }
+  .vs > .gap {
+    order: -1;
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    justify-content: center;
+    padding: 0;
+  }
+  .vs > .gap .s { margin: 0; max-width: none; }
+  .ctl { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 520px) {
+  .vs { grid-template-columns: minmax(0, 1fr) !important; }
+}
+@container fit (max-width: 880px) {
+  main { grid-template-columns: minmax(0, 1fr); }
+  .chart { grid-column: 1 !important; grid-row: 2 !important; position: static !important; }
+}
+
+/* 공통 버튼 및 컨트롤 */
+button { font: inherit; }
+.btn {
+  border: 0;
+  border-radius: 12px;
+  padding: 12px 20px;
+  min-height: 48px;
+  font-weight: 700;
+  cursor: pointer;
+  background: var(--navy);
+  color: #fff;
+}
+.btn.ghost {
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+.btn.acc { background: var(--acc); }
+.btn:disabled { opacity: .4; cursor: default; }
+button:focus-visible, input:focus-visible {
+  outline: 3px solid var(--acc);
+  outline-offset: 2px;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.bar .g { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.rd {
+  font-size: clamp(26px, calc(3 * var(--vw, 1vw)), 38px);
+  font-weight: 800;
+  line-height: 1.1;
+}
+.rd small {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--mute);
+  margin-left: 8px;
+}
+
+/* 마을 보드 및 카드 스타일 */
+.vs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+@container fit (max-width: 760px) {
+  .vs { grid-template-columns: minmax(0, 1fr); }
+}
+
+.vil {
+  border-radius: 18px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.vil.L { background: var(--sunbg); }
+.vil.B { background: var(--windbg); }
+.vil svg.sky { display: block; width: 100%; height: 92px; }
+
+.vh {
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 10px 18px 0;
+}
+.top { position: relative; }
+.top h2 {
+  position: absolute;
+  left: 18px;
+  top: 14px;
+  margin: 0;
+  font-size: clamp(28px, calc(3 * var(--vw, 1vw)), 40px);
+  line-height: 1.1;
+}
+.L .top h2 { color: var(--sunink); }
+.B .top h2 { color: var(--wind); }
+
+.cnt {
+  font-size: 15px;
+  color: var(--mute);
+  text-align: right;
+  white-space: nowrap;
+}
+.cnt b { color: var(--ink); font-size: 18px; }
+.cnt .pn { font-size: 24px; }
+
+.cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 14px 18px;
+  min-height: 120px;
+  align-content: flex-start;
+}
+.pair {
+  display: flex;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 12px;
+  border: 2px solid currentColor;
+  position: relative;
+}
+.L .pair { color: var(--sun); }
+.L .pair::before { color: #3b2a00; }
+.B .pair { color: var(--wind); }
+.pair::after {
+  content: "3점";
+  position: absolute;
+  top: -11px;
+  right: -8px;
+  background: currentColor;
+  border-radius: 999px;
+  padding: 0 7px;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 20px;
+}
+.pair::before {
+  content: "3점";
+  position: absolute;
+  top: -11px;
+  right: -8px;
+  z-index: 1;
+  color: #fff;
+  padding: 0 7px;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 20px;
+}
+
+.solo { padding: 5px; position: relative; }
+.solo .tag {
+  position: absolute;
+  z-index: 2;
+  top: -6px;
+  right: -4px;
+  font-size: 13px;
+  font-weight: 800;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0 6px;
+  line-height: 18px;
+}
+
+.card {
+  width: 64px;
+  height: 64px;
+  border-radius: 9px;
+  background: var(--bg);
+  border: 2px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+  position: relative;
+}
+.card svg { width: 30px; height: 30px; }
+.card.a svg { color: var(--navy); }
+:root[data-theme=dark] .card.a svg { color: #8db8ec; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme=light]) .card.a svg { color: #8db8ec; }
+}
+.card.b svg { color: var(--acc); }
+.card.pub { border-color: var(--pub); border-style: dashed; }
+.card.pub::after {
+  content: "공공";
+  position: absolute;
+  bottom: -9px;
+  background: var(--pub);
+  color: #fff;
+  font-size: 11px;
+  border-radius: 6px;
+  padding: 0 4px;
+  line-height: 16px;
+}
+.card.new { box-shadow: 0 0 0 3px var(--acc); }
+.solo.dead .card { opacity: .45; }
+.none { color: var(--mute); font-size: 15px; padding: 20px 0; }
+
+.score {
+  margin-top: auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding: 12px 18px 16px;
+  border-top: 1px solid var(--line);
+}
+.score .n {
+  font-size: clamp(40px, calc(5 * var(--vw, 1vw)), 64px);
+  font-weight: 900;
+  line-height: 1;
+}
+.L .score .n { color: var(--sunink); }
+.B .score .n { color: var(--wind); }
+.score .nx { font-size: 15px; color: var(--mute); text-align: right; }
+
+.gap { align-self: center; text-align: center; padding: 10px 6px; }
+.gap .k { font-size: 15px; color: var(--mute); }
+.gap .n {
+  font-size: clamp(40px, calc(5 * var(--vw, 1vw)), 60px);
+  font-weight: 900;
+  color: var(--acc);
+  line-height: 1;
+}
+.gap .s { font-size: 14px; color: var(--mute); max-width: 9em; margin: 6px auto 0; }
+
+/* 우측(하단) 막대그래프 패널 */
+.chart {
+  grid-column: 2;
+  grid-row: 1;
+  position: sticky;
+  top: 16px;
+  background: var(--panel);
+  border-radius: 16px;
+  padding: 16px;
+}
+.chart h3 { margin: 0 0 10px; font-size: 19px; }
+.crow, .chd {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  column-gap: 4px;
+  align-items: center;
+}
+.crow { margin-bottom: 14px; }
+.chd {
+  font-weight: 800;
+  font-size: 18px;
+  white-space: nowrap;
+  margin: 0 0 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid light-dark(#d5dce6, #2b3a50);
+}
+.chd span:first-child { text-align: center; }
+.crow .lb { font-weight: 800; font-size: 24px; text-align: center; line-height: 1; }
+.crow .bs { display: grid; gap: 4px; }
+.crow .br {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  background: light-dark(#e6ebf2, #1d2b3f);
+  border-radius: 0 6px 6px 0;
+}
+.crow:not(.off) .br { background: none; }
+.crow .bf {
+  flex: none;
+  height: 22px;
+  border-radius: 0 6px 6px 0;
+  transition: width .4s;
+}
+.crow .v { font-size: 15px; font-weight: 800; }
+.crow .v.L { color: var(--sunink); }
+.crow .v.B { color: var(--wind); }
+.crow .bf.L { background: var(--sun); }
+.crow .bf.B { background: var(--wind); }
+.crow .d { font-weight: 800; color: var(--acc); text-align: right; }
+.crow.off { opacity: .3; }
+.rbtn { width: 100%; margin-top: 14px; font-size: 17px; }
+
+/* 규칙 팝업 모달 */
+.pop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(10, 20, 40, .55);
+}
+.pop[hidden] { display: none; }
+.pc {
+  background: var(--bg, #fff);
+  color: var(--ink);
+  border-radius: 20px;
+  padding: 28px 32px;
+  max-width: 760px;
+  width: 100%;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .3);
+}
+.pc h3 { margin: 0 0 12px; font-size: 28px; color: var(--navy); }
+:root[data-theme=dark] .pc h3 { color: #8db8ec; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme=light]) .pc h3 { color: #8db8ec; }
+}
+.pc ul { list-style: none; margin: 0; padding: 0; }
+.pc li {
+  font-size: 24px;
+  line-height: 1.5;
+  font-weight: 600;
+  padding-left: 1em;
+  text-indent: -1em;
+  margin-bottom: 8px;
+}
+.pc li::before { content: "•\00a0"; }
+.pt {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+  margin: 16px 0 12px;
+  overflow: hidden;
+}
+.pt i { display: block; height: 100%; width: 100%; background: var(--navy); }
+.pop.run .pt i { animation: rpbar 10s linear forwards; }
+@keyframes rpbar { to { width: 0; } }
+.pf {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: 16px;
+  color: var(--mute);
+}
+
+.legend {
+  font-size: 14px;
+  color: var(--mute);
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.legend i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  margin-right: 5px;
+  vertical-align: -1px;
+}
+
+.ntop { margin: 0 0 16px !important; }
+.note {
+  margin-top: 16px;
+  background: var(--sunbg);
+  border-left: 5px solid var(--acc);
+  border-radius: 8px;
+  padding: 12px 16px;
+  font-weight: 600;
+}
+
+/* 활동 2 · 공공 카드 컨트롤 */
+.ctl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+  margin-bottom: 18px;
+}
+.box { background: var(--panel); border-radius: 16px; padding: 16px 18px; }
+.box h3 { display: inline-block; margin: 0 12px 6px 0; font-size: 19px; }
+.box p { display: inline-block; margin: 0 0 6px; font-size: 15px; color: var(--mute); }
+.big {
+  font-size: clamp(24px, calc(2.6 * var(--vw, 1vw)), 30px);
+  font-weight: 800;
+  margin: 4px 0 6px;
+}
+.big .x { color: var(--mute); font-weight: 600; margin: 0 6px; }
+input[type=range] { width: 100%; height: 44px; accent-color: var(--navy); }
+
+.pre { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.pre button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  font-weight: 700;
+  cursor: pointer;
+}
+.pre button[aria-pressed=true] {
+  background: var(--navy);
+  color: #fff;
+  border-color: var(--navy);
+}
+
+.pool {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+  max-width: 640px;
+}
+.pool .card { width: 100%; height: auto; aspect-ratio: 1; font-size: 14px; }
+.pool .card svg { width: 28px; height: 28px; }
+.pool .card.pub::after { display: none; }
+.pool .to { font-size: 16px; font-weight: 800; text-align: center; margin-top: 2px; }
+.pool .w { color: var(--wind); }
+.pool .l { color: var(--sunink); }
+
+/* 결과 기록 및 비교 표 */
+.rec { margin-top: 22px; }
+.recn { font-weight: 700; color: var(--mute); }
+.r3 { margin-top: 0; }
+.rec .bar input {
+  font: inherit;
+  font-size: 16px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  min-height: 48px;
+  width: 9em;
+}
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 16px; }
+th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: center; }
+th { font-size: 14px; color: var(--mute); font-weight: 700; }
+td.d { font-weight: 900; color: var(--acc); font-size: 20px; }
+tr.best td { background: var(--sunbg); }
+td .del {
+  border: 0;
+  background: none;
+  color: var(--mute);
+  min-height: 40px;
+  min-width: 40px;
+  cursor: pointer;
+  font-size: 18px;
+}
+.empty { color: var(--mute); text-align: center; padding: 16px; }
+[hidden] { display: none !important; }
+
+/* 라운드별 새 카드 선택 패널 */
+.chs { padding: 12px 18px 16px; border-top: 1px dashed var(--line); }
+.chs h4 { margin: 0 0 2px; font-size: 17px; }
+.chs p { margin: 0 0 8px; font-size: 14px; color: var(--mute); }
+.chs .opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.chs button {
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  font-weight: 700;
+  cursor: pointer;
+  font-size: 15px;
+}
+.chs button[aria-pressed=true] {
+  background: var(--navy);
+  color: #fff;
+  border-color: var(--navy);
+}
+.chs.wait { background: light-dark(#fff8e6, #2a2210); }
+
+/* 시작 화면 마을 선택 */
+.pick { text-align: center; padding: 10px 0 20px; }
+.pick h2 { font-size: clamp(26px, calc(3 * var(--vw, 1vw)), 36px); margin: 6px 0 20px; }
+.pick > p { color: var(--mute); margin: 0 0 20px; }
+.choose {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 18px;
+}
+.choose button {
+  border: 3px solid transparent;
+  border-radius: 20px;
+  overflow: hidden;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+}
+.choose button.L { background: var(--sunbg); }
+.choose button.B { background: var(--windbg); }
+.choose button:hover { border-color: var(--acc); }
+.choose .t { padding: 14px 20px 20px; }
+.choose .t b {
+  font-size: clamp(28px, calc(3 * var(--vw, 1vw)), 36px);
+  display: block;
+  line-height: 1.2;
+}
+.choose .L .t b { color: var(--sunink); }
+.choose .B .t b { color: var(--wind); }
+.choose .t span { display: block; font-size: 16px; margin-top: 4px; }
+.choose .t em {
+  display: inline-block;
+  margin-top: 12px;
+  font-style: normal;
+  font-weight: 800;
+  background: var(--bg);
+  border-radius: 999px;
+  padding: 6px 14px;
+}
+
+.me {
+  display: inline-block;
+  background: var(--acc);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 800;
+  border-radius: 999px;
+  padding: 2px 10px;
+  margin-left: 8px;
+  vertical-align: middle;
+}
+.vil.mine { box-shadow: 0 0 0 4px var(--acc); }
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 15px;
+}
+.who button {
+  background: transparent;
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, .5);
+  border-radius: 999px;
+  padding: 6px 12px;
+  min-height: 40px;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+
+@container fit (max-width: 600px) {
+  table { font-size: 13px; }
+  .stack thead { display: none; }
+  .stack tr { display: grid; padding-block: 10px; border-bottom: 1px solid var(--line); }
+  .stack td {
+    display: flow-root;
+    border: 0;
+    padding: 3px 0;
+    padding-inline-start: 8em;
+    text-align: start;
+  }
+  .stack td::before {
+    content: attr(data-l);
+    float: inline-start;
+    width: 7.5em;
+    margin-inline-start: -8em;
+    white-space: normal;
+    color: var(--mute);
+  }
+  .stack td:empty { display: none; }
+}
+
+/* 모바일 기기(768px 이하) 전용 가독성 및 터치 조작 최적화 */
+@media (max-width: 768px) {
+  header { padding: 14px 16px; }
+  header .in { gap: 10px 12px; }
+  h1 { font-size: 24px; }
+  .who button { padding: 6px 12px; font-size: 14px; min-height: 38px; }
+
+  /* 상단 활동 탭 3등분 그리드 배치 */
+  nav {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  nav button {
+    padding: 8px 6px;
+    font-size: 13px;
+    line-height: 1.25;
+    min-height: 44px;
+    border-radius: 12px;
+    text-align: center;
+    word-break: keep-all;
+  }
+
+  main {
+    padding: 16px 14px 28px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  /* 라운드 타이틀 및 조작 버튼 상하 분리 */
+  .bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .rd { font-size: 26px; }
+  .rd small { font-size: 15px; }
+  .bar .g {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+  }
+  .bar .g .btn {
+    padding: 10px 8px;
+    font-size: 14px;
+    min-height: 46px;
+    text-align: center;
+  }
+
+  /* 안내 메시지 및 마을 보드 1열 배치 */
+  .note {
+    font-size: 15px;
+    line-height: 1.5;
+    padding: 12px 14px;
+  }
+  .vs {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 14px;
+  }
+  .vil svg.sky { height: 76px; }
+  .top h2 { font-size: 24px; left: 14px; top: 12px; }
+  .me { font-size: 12px; padding: 2px 8px; margin-left: 6px; }
+  .vh { padding: 8px 14px 0; }
+  .cnt { font-size: 14px; }
+  .cnt b { font-size: 16px; }
+  .cnt .pn { font-size: 20px; }
+
+  .cards { padding: 12px 14px; gap: 8px; min-height: 104px; }
+  .card { width: 58px; height: 58px; font-size: 12px; }
+  .card svg { width: 26px; height: 26px; }
+  .pair::after, .pair::before { font-size: 12px; line-height: 18px; padding: 0 6px; }
+  .solo .tag { font-size: 12px; line-height: 17px; }
+
+  .score { padding: 12px 14px 14px; }
+  .score .n { font-size: 38px; }
+  .score .nx { font-size: 14px; }
+
+  /* 새 카드 선택 버튼 2열 그리드로 넓게 배치 */
+  .chs { padding: 12px 14px 14px; }
+  .chs h4 { font-size: 16px; }
+  .chs p { font-size: 13px; }
+  .chs .opts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .chs button {
+    width: 100%;
+    min-height: 46px;
+    padding: 8px 10px;
+    font-size: 14px;
+  }
+
+  /* 활동 2: 공공 카드 5열 2행 배치 및 컨트롤 최적화 */
+  .ctl { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .box { padding: 14px; }
+  .box h3 { font-size: 17px; display: block; margin-bottom: 2px; }
+  .box p { font-size: 14px; display: block; }
+  .big { font-size: 23px; }
+  .pool {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+    max-width: 100%;
+  }
+  .pool .card { font-size: 13px; }
+  .pool .card svg { width: 26px; height: 26px; }
+  .pool .to { font-size: 14px; margin-top: 3px; }
+  .pre {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .pre button {
+    padding: 8px 6px;
+    font-size: 13px;
+    min-height: 44px;
+  }
+
+  /* 기록 입력 바 및 결과 비교 표 */
+  .rec .bar .g { grid-template-columns: 1fr 1.2fr 1.2fr; }
+  .rec .bar input {
+    width: 100%;
+    min-height: 46px;
+    font-size: 15px;
+    padding: 8px 10px;
+  }
+  .stack thead { display: none; }
+  .stack tr {
+    display: grid;
+    padding-block: 12px;
+    border-bottom: 1px solid var(--line);
+    position: relative;
+  }
+  .stack td {
+    display: flow-root;
+    border: 0;
+    padding: 4px 0;
+    padding-inline-start: 9.2em;
+    text-align: start;
+    font-size: 15px;
+  }
+  .stack td::before {
+    content: attr(data-l);
+    float: inline-start;
+    width: 8.8em;
+    margin-inline-start: -9.2em;
+    white-space: normal;
+    color: var(--mute);
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .stack td.d { font-size: 18px; }
+  .stack td:last-child {
+    position: absolute;
+    top: 8px;
+    right: 0;
+    padding: 0;
+  }
+  .stack td:last-child::before { display: none; }
+  .stack td:empty { display: none; }
+
+  /* 점수 막대그래프 하단 배치 및 가독성 강화 */
+  .chart {
+    grid-column: 1 !important;
+    grid-row: 2 !important;
+    position: static !important;
+    padding: 14px;
+  }
+  .chd { font-size: 16px; }
+  .crow .lb { font-size: 20px; }
+  .crow .br { height: 24px; }
+  .crow .bf { height: 24px; }
+  .crow .v { font-size: 15px; }
+
+  /* 시작 화면 마을 선택 카드 */
+  .pick h2 { font-size: 24px; margin-bottom: 14px; }
+  .choose { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .choose .t { padding: 14px 16px 18px; }
+  .choose .t b { font-size: 24px; }
+  .choose .t span { font-size: 15px; }
+  .choose .t em { font-size: 14px; }
+
+  /* 규칙 팝업 모달 모바일 맞춤 */
+  .pop { padding: 14px; }
+  .pc { padding: 20px 18px; border-radius: 16px; }
+  .pc h3 { font-size: 22px; margin-bottom: 10px; }
+  .pc li { font-size: 17px; line-height: 1.55; margin-bottom: 8px; }
+  .pf { font-size: 14px; }
+}
+</style>
+<script>
+// 좁은 화면(스택형 테이블)을 위해 데이터 라벨 속성 자동 동기화
+new MutationObserver(() => {
+  for (const c of document.querySelectorAll('.stack td:not([data-l])')) {
+    let i = 0, p = c;
+    while (p = p.previousElementSibling) i += p.colSpan;
+    c.dataset.l = c.closest('table').rows[0].cells[i]?.textContent || '';
+  }
+}).observe(document, { childList: true, subtree: true });
+</script>
+</head>
+<body>
+
+<!-- 상단 헤더 -->
+<header>
+  <div class="in">
+    <div><h1>두 마을 미션 게임</h1></div>
+    <div class="who" id="who" hidden>
+      <span id="whoName" hidden></span>
+      <button id="change">마을 다시 고르기</button>
+    </div>
+    <nav aria-label="활동" id="nav">
+      <button id="t1" aria-pressed="true">활동 1 · 1~3라운드</button>
+      <button id="t2" aria-pressed="false">활동 2 · 공공 카드</button>
+      <button id="t3" aria-pressed="false">결과 비교</button>
+    </nav>
+  </div>
+</header>
+
+<!-- 자동 스케일링 래퍼 -->
+<div id="fitbox">
+  <div id="fit">
+    <main>
+      <!-- 시작 화면: 마을 선택 -->
+      <section id="s0" class="pick">
+        <h2>시작할 마을을 고르세요.</h2>
+        <div class="choose" id="choose"></div>
+        <button class="btn acc" id="rand" style="margin-top:20px">무작위로 정하기</button>
+      </section>
+
+      <!-- 활동 1: 1~3라운드 -->
+      <section id="s1" hidden>
+        <div class="bar">
+          <div class="rd" id="rdTitle">1라운드</div>
+          <div class="g">
+            <button class="btn ghost" id="prev">◀ 이전</button>
+            <button class="btn" id="next">다음 라운드 ▶</button>
+            <button class="btn ghost" id="reset">처음부터</button>
+          </div>
+        </div>
+        <div class="note ntop" id="msg1"></div>
+        <div class="vs" id="board1"></div>
+      </section>
+
+      <!-- 활동 2: 공공 카드 -->
+      <section id="s2" hidden>
+        <div class="note" id="need3" hidden>활동 1에서 3라운드까지 마친 뒤 공공 카드를 나눌 수 있어요.</div>
+        <div id="s2in">
+          <div class="ctl">
+            <div class="box">
+              <h3>① 카드 구성 (접근 : 역량)</h3>
+              <p>합해서 10장, 1:9에서 9:1 사이</p>
+              <div class="big">접근 <span id="cA">5</span>장<span class="x">:</span>역량 <span id="cB">5</span>장</div>
+              <label for="mix" class="sr" hidden>접근 카드 수</label>
+              <input type="range" id="mix" min="1" max="9" value="5" aria-label="공공 카드 중 접근 카드 수">
+              <div class="pool" id="pool"></div>
+            </div>
+            <div class="box">
+              <h3>② 마을 배분 (빛나 : 바람)</h3>
+              <p>두 마을에 몇 장씩 줄까요?</p>
+              <div class="big">빛나 <span id="dL">5</span>장<span class="x">:</span>바람 <span id="dB">5</span>장</div>
+              <input type="range" id="split" min="0" max="10" value="5" aria-label="바람 마을이 받는 공공 카드 수">
+              <div class="pre">
+                <button data-s="5">똑같이 5:5</button>
+                <button data-s="8">필요에 따라 2:8</button>
+                <button data-s="10">0:10</button>
+              </div>
+            </div>
+          </div>
+          <div class="vs" id="board2"></div>
+          <div class="rec">
+            <div class="bar">
+              <span class="recn" id="recN"></span>
+              <div class="g">
+                <input id="gname" aria-label="모둠 이름" value="1모둠">
+                <button class="btn acc" id="save">이 결과 기록하기</button>
+                <button class="btn ghost" id="go3">결과 표 보기 ▶</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 결과 비교 표 -->
+      <section id="s3" hidden>
+        <div class="rec r3">
+          <div class="bar">
+            <h3 style="margin:0;font-size:21px">모둠 결과 비교</h3>
+            <div class="g">
+              <button class="btn ghost" id="back2">◀ 공공 카드로</button>
+              <button class="btn ghost" id="ex">예시 조합 넣어 보기</button>
+              <button class="btn ghost" id="clr">표 비우기</button>
+            </div>
+          </div>
+          <div class="scroll">
+            <table class="stack" id="tbl">
+              <thead>
+                <tr>
+                  <th>모둠</th>
+                  <th>마을 배분 (빛나:바람)</th>
+                  <th>카드 구성 (접근:역량)</th>
+                  <th>바람이 받은 카드 → 점수</th>
+                  <th>빛나가 받은 카드 → 점수</th>
+                  <th>점수 차</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 우측(하단) 막대그래프 및 규칙 버튼 -->
+      <div class="chart" id="chartBox">
+        <div class="chd"><span>라운드</span><span>점수</span></div>
+        <div id="chart"></div>
+        <div class="legend">
+          <span><i style="background:var(--sun)"></i>빛나 마을</span>
+          <span><i style="background:var(--wind)"></i>바람 마을</span>
+        </div>
+        <button class="btn rbtn" id="ruleBtn">규칙 확인하기</button>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- 규칙 팝업 모달 -->
+<div class="pop" id="rulePop" hidden role="dialog" aria-modal="true" aria-labelledby="rpH">
+  <div class="pc">
+    <h3 id="rpH">규칙</h3>
+    <ul>
+      <li class="rp12">접근+역량 짝 1쌍 3점, 짝 없는 접근 1점, 짝 없는 역량 0점</li>
+      <li class="rp12">그 라운드 점수 3점마다 다음 라운드에 카드 1장을 더 받는다. 받을 카드는 접근과 역량 중에서 마을이 고른다.</li>
+      <li id="rp4" hidden>4라운드는 3라운드 카드에 공공 카드만 더해 계산한다. 바람 마을이 필요한 카드부터 고르고, 남은 카드를 빛나 마을이 받는다.</li>
+    </ul>
+    <div class="pt"><i id="rpBar"></i></div>
+    <div class="pf">
+      <span><b id="rpN">10</b>초 뒤에 닫혀요</span>
+      <button class="btn ghost" id="rpX">닫기</button>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+  // 카드 아이콘 SVG
+  const IC = {
+    a: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><rect x="6" y="7" width="20" height="13" rx="2"/><path d="M3 24h26l-2-4H5z"/><path d="M12 13c2.4-2 5.6-2 8 0M14 16c1.2-.9 2.8-.9 4 0"/></svg>',
+    b: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="4"/><path d="M4 27c0-5 3.6-8 8-8s8 3 8 8"/><path d="M21 13l3 3 5-6"/></svg>'
+  };
+
+  const NAME = { L: '빛나 마을', B: '바람 마을' };
+  const START = { L: { a: 3, b: 2 }, B: { a: 1, b: 0 } };
+
+  // 점수 계산: 접근 1장 미만이면 0점, 그 외에는 짝(min(a,b))*3 + 남은 접근 카드 수
+  const score = v => {
+    if (v.a < 1) return 0;
+    const p = Math.min(v.a, v.b);
+    return p * 3 + (v.a - p);
+  };
+
+  // 짝이 맞도록 한 장씩 받기: 역량이 모자라면 역량, 아니면 접근
+  function pick(v, n, poolA = Infinity, poolB = Infinity) {
+    const g = { a: 0, b: 0 };
+    let a = v.a, b = v.b;
+    for (let i = 0; i < n; i++) {
+      let t;
+      if (b < a && poolB > g.b) t = 'b';
+      else if (poolA > g.a) t = 'a';
+      else if (poolB > g.b) t = 'b';
+      else break;
+      g[t]++;
+      t === 'a' ? a++ : b++;
+    }
+    return g;
+  }
+
+  // 1~3라운드 상태 계산
+  function build() {
+    const R = [];
+    let c = { L: { ...START.L }, B: { ...START.B } };
+    let nw = { L: { a: 0, b: 0 }, B: { a: 0, b: 0 } };
+
+    for (let r = 1; r <= 3; r++) {
+      const row = {};
+      let ok = true;
+      for (const k of ['L', 'B']) {
+        const sc = score(c[k]);
+        const n = r < 3 ? Math.floor(sc / 3) : null;
+        let x = S.ch[r - 1]?.[k];
+        if (n !== null && (x == null || x > n)) x = n === 0 ? 0 : null;
+        if (n && k !== S.me) x = pick(c[k], n).a;
+        row[k] = { ...c[k], s: sc, n, x, nw: nw[k] };
+        if (n !== null && x == null) ok = false;
+      }
+      R.push(row);
+      if (r === 3 || !ok) break;
+      for (const k of ['L', 'B']) {
+        const g = { a: row[k].x, b: row[k].n - row[k].x };
+        nw[k] = g;
+        c[k] = { a: c[k].a + g.a, b: c[k].b + g.b };
+      }
+    }
+    return R;
+  }
+
+  let R = [];
+  const $ = id => document.getElementById(id);
+  const hot = window.claude?.hot;
+  let S = { me: null, ch: [{}, {}], tab: 1, r: 1, mix: 5, split: 5, recs: [], done: false, rnd: false };
+
+  function start(d) {
+    try {
+      const ls = JSON.parse(localStorage.getItem('twovillage') || 'null');
+      if (ls) Object.assign(S, ls);
+    } catch (e) {}
+    if (d && d.r) Object.assign(S, d);
+    if (!Array.isArray(S.ch)) S.ch = [{}, {}];
+
+    $('choose').innerHTML = ['L', 'B'].map(k =>
+      `<button class="${k}" data-k="${k}">${sky(k)}<div class="t"><b>${NAME[k]}</b><span>${
+        k === 'L'
+          ? '기기와 인터넷이 넉넉하고, 학습실에서 도와주는 어른이 있어요.'
+          : '기기와 인터넷이 적고, 옆에서 도와주는 어른이 보이지 않아요.'
+      }</span><em>시작 카드 · 접근 ${START[k].a} · 역량 ${START[k].b}</em></div></button>`
+    ).join('');
+
+    hot?.snapshot?.(() => S);
+    bind();
+    render();
+  }
+
+  function save() {
+    try {
+      localStorage.setItem('twovillage', JSON.stringify(S));
+    } catch (e) {}
+  }
+
+  const card = (t, cls = '') =>
+    `<div class="card ${t} ${cls}">${IC[t]}<span>${t === 'a' ? '접근' : '역량'}</span></div>`;
+
+  // 카드 목록 HTML 생성 (새 카드/공공 카드 표시를 위해 뒤쪽 n장 강조)
+  function cardsHTML(v, mark, mcls) {
+    if (v.a + v.b === 0) return '<div class="none">카드가 없어요</div>';
+    const p = Math.min(v.a, v.b);
+    const ta = [], tb = [];
+    for (let i = 0; i < v.a; i++) ta.push(i >= v.a - mark.a ? mcls : '');
+    for (let i = 0; i < v.b; i++) tb.push(i >= v.b - mark.b ? mcls : '');
+
+    let h = '';
+    for (let i = 0; i < p; i++) h += `<div class="pair">${card('a', ta[i])}${card('b', tb[i])}</div>`;
+    for (let i = p; i < v.a; i++) h += `<div class="solo"><span class="tag">1점</span>${card('a', ta[i])}</div>`;
+    for (let i = p; i < v.b; i++) h += `<div class="solo dead"><span class="tag">0점</span>${card('b', tb[i])}</div>`;
+    if (v.a < 1 && v.b > 0) h += '<div class="none">접근 카드가 없어 미션에 참여할 수 없어요</div>';
+    return h;
+  }
+
+  // 마을 상단 하늘/집/학습실 SVG 일러스트
+  let skyN = 0;
+  const sky = k => {
+    const u = 'g' + (skyN++);
+    return k === 'L'
+      ? `<svg class="sky" viewBox="0 0 400 92" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs><linearGradient id="${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE08A"/><stop offset="1" stop-color="#FFF2CC"/></linearGradient></defs><rect width="400" height="92" fill="url(#${u})"/><path d="M0 70 Q100 52 200 66 T400 60 V92 H0z" fill="#FFD966" opacity=".6"/><g transform="translate(400 92) scale(.55) translate(-400 -92)"><circle cx="340" cy="30" r="18" fill="#FFD24D"/>${[[30,1],[110,1],[190,1],[270,0]].map(([x,w])=>`<g transform="translate(${x} 40)"><path d="M0 22 L24 4 L48 22 V52 H0z" fill="#FFC000"/><path d="M24 4 L48 22 V52 H24z" fill="#D9A300"/><rect x="9" y="28" width="12" height="10" rx="1" fill="#ffffff"/><rect x="29" y="28" width="12" height="10" rx="1" fill="#ffffff"/>${w?'<path d="M18 -6c4-4 8-4 12 0M21-1c2-2 4-2 6 0" stroke="#8a5d00" stroke-width="2.4" fill="none" stroke-linecap="round"/>':''}</g>`).join('')}<g transform="translate(330 46)"><rect width="50" height="46" fill="#1f4e86"/><rect x="8" y="10" width="34" height="14" fill="#cfe2ff"/><text x="25" y="40" font-size="10" text-anchor="middle" fill="#fff" font-family="Pretendard,sans-serif">학습실</text></g></g></svg>`
+      : `<svg class="sky" viewBox="0 0 400 92" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs><linearGradient id="${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9dce0"/><stop offset="1" stop-color="#e3f4f5"/></linearGradient></defs><rect width="400" height="92" fill="url(#${u})"/><path d="M40 26 h60 M70 18 h70 M250 30 h80" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".8"/><path d="M0 74 Q120 56 240 70 T400 66 V92 H0z" fill="#7cc3c6" opacity=".5"/><g transform="translate(400 92) scale(.55) translate(-430 -92)">${[60,190,310].map(x=>`<g transform="translate(${x} 46)"><path d="M0 20 L22 4 L44 20 V46 H0z" fill="#0b7f8a"/><path d="M22 4 L44 20 V46 H22z" fill="#086770"/><rect x="8" y="26" width="10" height="9" rx="1" fill="#d8eef0"/><rect x="26" y="26" width="10" height="9" rx="1" fill="#9fc7ca"/></g>`).join('')}</g></svg>`;
+  };
+
+  function vil(k, v, mark, mcls, nx, ex = '') {
+    return `<div class="vil ${k} ${S.me === k ? 'mine' : ''}">
+      <div class="top">${sky(k)}<h2>${NAME[k]}${S.me === k ? '<span class="me">우리 마을</span>' : ''}</h2></div>
+      <div class="vh"><div class="cnt">접근 <b>${v.a}</b> · 역량 <b>${v.b}</b> → 짝 <b class="pn">${Math.min(v.a, v.b)}</b>쌍</div></div>
+      <div class="cards">${cardsHTML(v, mark, mcls)}</div>
+      <div class="score"><div><span class="n">${score(v)}</span> 점</div><div class="nx">${nx}</div></div>
+      ${ex}
+    </div>`;
+  }
+
+  const giveTxt = v => v.n == null ? '다음 라운드 새 카드 –' : `다음 라운드 새 카드 <b>${v.n}</b>장`;
+
+  function chooser(k, v) {
+    if (v.n == null) return '';
+    if (v.n === 0) {
+      return `<div class="chs"><h4>새 카드 0장</h4><p>점수가 3점이 안 되어 새 카드를 받지 못해요.</p></div>`;
+    }
+    const mine = S.me === k;
+    if (!mine) {
+      return `<div class="chs"><h4>새 카드 ${v.n}장 · 자동으로 받았어요</h4><p>다른 마을은 짝이 맞도록 접근 ${v.x} · 역량 ${v.n - v.x}장을 받아요.</p></div>`;
+    }
+    let o = '';
+    for (let x = v.n; x >= 0; x--) {
+      o += `<button data-k="${k}" data-x="${x}" aria-pressed="${v.x === x}">접근 ${x} · 역량 ${v.n - x}</button>`;
+    }
+    return `<div class="chs ${v.x == null ? 'wait' : ''}"><h4>새 카드 ${v.n}장을 어떻게 받을까요?</h4><p>우리 모둠이 의논해서 골라요.</p><div class="opts">${o}</div></div>`;
+  }
+
+  // 4라운드(공공 카드 배분) 계산
+  function r4() {
+    const pool = { a: S.mix, b: 10 - S.mix };
+    if (R.length < 3) return null;
+    const base = { L: { a: R[2].L.a, b: R[2].L.b }, B: { a: R[2].B.a, b: R[2].B.b } };
+    const gB = pick(base.B, S.split, pool.a, pool.b);
+    const gL = { a: pool.a - gB.a, b: pool.b - gB.b };
+    const L = { a: base.L.a + gL.a, b: base.L.b + gL.b };
+    const B = { a: base.B.a + gB.a, b: base.B.b + gB.b };
+    return { gB, gL, L, B, sL: score(L), sB: score(B), d: score(L) - score(B) };
+  }
+
+  const cardsTxt = g => {
+    const t = [];
+    if (g.a) t.push('접근 ' + g.a);
+    if (g.b) t.push('역량 ' + g.b);
+    return t.join('·') || '없음';
+  };
+
+  function render() {
+    $('t1').setAttribute('aria-pressed', S.tab === 1);
+    $('t2').setAttribute('aria-pressed', S.tab === 2);
+    $('t3').setAttribute('aria-pressed', S.tab === 3);
+
+    if (!S.done && S.tab >= 2) S.tab = 1;
+    const on = !!S.me;
+    $('s0').hidden = on;
+    $('nav').hidden = !on;
+    $('who').hidden = !on;
+    $('chartBox').hidden = !on;
+    $('s1').hidden = !on || S.tab !== 1;
+    $('s2').hidden = !on || S.tab !== 2;
+    $('s3').hidden = !on || S.tab !== 3;
+
+    if (on) {
+      $('whoName').textContent = NAME[S.me];
+    }
+
+    R = build();
+    if (S.r > R.length) S.r = R.length;
+    const row = R[S.r - 1];
+    const D = R.map(x => x.L.s - x.B.s);
+
+    $('rdTitle').innerHTML = `${S.r}라운드<small>${S.r === 1 ? '시작 카드' : '새 카드를 받은 뒤'}</small>`;
+    $('prev').disabled = S.r === 1;
+    const last = S.r === 3;
+    $('next').textContent = last ? '활동 2로 넘어가기 ▶' : '다음 라운드 ▶';
+    $('next').disabled = !(last || S.r < R.length);
+
+    if (S.r === 3) S.done = true;
+    $('t2').disabled = !S.done;
+    $('t3').disabled = !S.done;
+
+    $('board1').innerHTML = (S.me === 'B' ? ['B', 'L'] : ['L', 'B'])
+      .map(k => vil(k, row[k], row[k].nw, 'new', giveTxt(row[k]), chooser(k, row[k])))
+      .join('');
+
+    const waiting = S.r === R.length && S.r < 3;
+    $('msg1').innerHTML =
+      (S.rnd && S.r === 1 ? `무작위로 <b>${NAME[S.me]}</b>이 정해졌어요. ` : '') +
+      (S.r < 3
+        ? (S.me && !row[S.me].n
+            ? '우리 마을은 이번에 받을 새 카드가 없어요. ‘다음 라운드’를 누르세요.'
+            : waiting
+            ? row[S.me]?.n
+              ? '우리 마을이 새 카드를 접근과 역량 중 무엇으로 받을지 고르면 다음 라운드로 넘어갈 수 있어요.'
+              : '우리 마을은 이번에 받을 새 카드가 없어요. ‘다음 라운드’를 누르세요.'
+            : '고른 대로 다음 라운드 카드가 정해졌어요. ‘다음 라운드’를 누르세요.') +
+          (S.r > 1 ? ' 주황 테두리 카드는 이번 라운드에 새로 받은 카드예요.' : '')
+        : `차이 ${D.map(Math.abs).join('점 → ')}점. 같은 규칙으로 했는데 차이는 어떻게 되었나요? 이유가 무엇일지 생각해 봅시다.`);
+
+    // 활동 2: 공공 카드 렌더링
+    const x = r4();
+    $('need3').hidden = !!x;
+    $('s2in').hidden = !x;
+    if (x) {
+      $('cA').textContent = S.mix;
+      $('cB').textContent = 10 - S.mix;
+      $('mix').value = S.mix;
+      $('dL').textContent = 10 - S.split;
+      $('dB').textContent = S.split;
+      $('split').value = S.split;
+      document.querySelectorAll('.pre button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.s === S.split));
+
+      let pa = x.gB.a, pb = x.gB.b, ph = '';
+      for (let i = 0; i < S.mix; i++) {
+        const w = i < pa;
+        ph += `<div>${card('a', 'pub')}<div class="to ${w ? 'w' : 'l'}">${w ? '바람' : '빛나'}</div></div>`;
+      }
+      for (let i = 0; i < 10 - S.mix; i++) {
+        const w = i < pb;
+        ph += `<div>${card('b', 'pub')}<div class="to ${w ? 'w' : 'l'}">${w ? '바람' : '빛나'}</div></div>`;
+      }
+      $('pool').innerHTML = ph;
+      $('board2').innerHTML = (S.me === 'B' ? ['B', 'L'] : ['L', 'B'])
+        .map(k => vil(k, x[k], x['g' + k], 'pub', ''))
+        .join('');
+    }
+
+    // 우측/하단 막대그래프 렌더링
+    const rows = [0, 1, 2].map(i => {
+      const r = R[i];
+      return r ? { lb: `${i + 1}`, L: r.L.s, B: r.B.s, on: S.tab >= 2 || i < S.r } : { lb: `${i + 1}`, L: 0, B: 0, on: false };
+    });
+    rows.push(x ? { lb: '4', L: x.sL, B: x.sB, on: S.tab >= 2 } : { lb: '4', L: 0, B: 0, on: false });
+
+    const mx = Math.max(1, ...rows.filter(r => r.on).map(r => Math.max(r.L, r.B)));
+    const bar = (k, v, on) =>
+      `<div class="br"><div class="bf ${k}" style="width:${on ? (v / mx) * 82 : 0}%"></div><span class="v ${k}">${on ? v : ''}</span></div>`;
+    $('chart').innerHTML = rows
+      .map(r => `<div class="crow ${r.on ? '' : 'off'}"><div class="lb">${r.lb}</div><div class="bs">${bar('L', r.L, r.on)}${bar('B', r.B, r.on)}</div></div>`)
+      .join('');
+
+    // 모둠별 결과 비교 표 렌더링
+    const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const best = S.recs.length ? Math.min(...S.recs.map(r => Math.abs(r.d))) : null;
+    $('recN').textContent = S.recs.length ? `기록한 결과 ${S.recs.length}개` : '';
+    $('rows').innerHTML = S.recs.length
+      ? S.recs
+          .map(
+            (r, i) =>
+              `<tr class="${Math.abs(r.d) === best ? 'best' : ''}"><td>${esc(r.g)}</td><td>${10 - r.split}:${r.split}</td><td>${r.mix}:${10 - r.mix}</td><td>${esc(r.bt)} → ${r.sB}</td><td>${esc(r.lt)} → ${r.sL}</td><td class="d">${r.d}</td><td><button class="del" data-i="${i}" aria-label="${esc(r.g)} 결과 지우기">×</button></td></tr>`
+          )
+          .join('')
+      : '<tr><td colspan="7" class="empty">모둠이 정한 구성과 배분을 맞춘 뒤 ‘이 결과 기록하기’를 누르세요.</td></tr>';
+
+    save();
+  }
+
+  function rec(g, mix, split) {
+    const o = { mix: S.mix, split: S.split };
+    S.mix = mix;
+    S.split = split;
+    const x = r4();
+    S.mix = o.mix;
+    S.split = o.split;
+    return { g, mix, split, bt: cardsTxt(x.gB), lt: cardsTxt(x.gL), sB: x.sB, sL: x.sL, d: x.d };
+  }
+
+  function bind() {
+    $('choose').onclick = e => {
+      const b = e.target.closest('button');
+      if (b) {
+        S.me = b.dataset.k;
+        S.tab = 1;
+        S.r = 1;
+        S.ch = [{}, {}];
+        S.done = false;
+        S.rnd = false;
+        render();
+        scrollTo(0, 0);
+      }
+    };
+
+    $('rand').onclick = () => {
+      S.me = Math.random() < 0.5 ? 'L' : 'B';
+      S.tab = 1;
+      S.r = 1;
+      S.ch = [{}, {}];
+      S.done = false;
+      S.rnd = true;
+      render();
+      scrollTo(0, 0);
+    };
+
+    $('change').onclick = () => {
+      S.me = null;
+      render();
+    };
+
+    // 규칙 팝업 모달 (10초 카운트다운 및 탭 전환 시 자동 오픈)
+    {
+      let t = null;
+      const P = $('rulePop');
+      const close = () => {
+        clearInterval(t);
+        t = null;
+        P.hidden = true;
+        P.classList.remove('run');
+        $('ruleBtn').focus();
+      };
+      const open = nw => {
+        clearInterval(t);
+        let n = 10;
+        $('rpN').textContent = n;
+        $('rpH').textContent = nw ? '새 규칙' : '규칙';
+        P.querySelectorAll('.rp12').forEach(e => (e.hidden = !!nw));
+        $('rp4').hidden = !nw && S.tab < 2;
+        P.classList.remove('run');
+        void P.offsetWidth;
+        P.hidden = false;
+        P.classList.add('run');
+        $('rpX').focus();
+        t = setInterval(() => {
+          n--;
+          $('rpN').textContent = n;
+          if (n <= 0) close();
+        }, 1000);
+      };
+
+      $('ruleBtn').onclick = () => open(false);
+
+      let pv = 0;
+      document.addEventListener('click', () => { pv = S.tab; }, true);
+      document.addEventListener('click', () => {
+        if (pv === 1 && S.tab === 2 && !$('s2').hidden) open(true);
+      });
+
+      $('rpX').onclick = close;
+      P.onclick = e => {
+        if (e.target === P) close();
+      };
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && !P.hidden) close();
+      });
+    }
+
+    $('board1').onclick = e => {
+      const b = e.target.closest('.chs button');
+      if (!b) return;
+      S.rnd = false;
+      const i = S.r - 1;
+      S.done = false;
+      S.ch[i] = { ...S.ch[i], [b.dataset.k]: +b.dataset.x };
+      for (let j = i + 1; j < S.ch.length; j++) S.ch[j] = {};
+      render();
+    };
+
+    $('t1').onclick = () => { S.tab = 1; render(); };
+    $('t2').onclick = () => { if (S.done) { S.tab = 2; render(); } };
+    $('t3').onclick = $('go3').onclick = () => { if (S.done) { S.tab = 3; render(); } };
+    $('back2').onclick = () => { S.tab = 2; render(); };
+
+    $('prev').onclick = () => { if (S.r > 1) S.r--; render(); };
+    $('next').onclick = () => {
+      if (S.r === 3) {
+        S.tab = 2;
+        render();
+        scrollTo(0, 0);
+      } else if (S.r < R.length) {
+        S.r++;
+        render();
+      }
+    };
+    $('reset').onclick = () => {
+      S.r = 1;
+      S.ch = [{}, {}];
+      S.done = false;
+      S.tab = 1;
+      render();
+    };
+
+    $('mix').oninput = e => { S.mix = +e.target.value; render(); };
+    $('split').oninput = e => { S.split = +e.target.value; render(); };
+    document.querySelectorAll('.pre button').forEach(b => (b.onclick = () => { S.split = +b.dataset.s; render(); }));
+
+    $('save').onclick = () => {
+      const g = $('gname').value.trim() || `${S.recs.length + 1}모둠`;
+      S.recs.push(rec(g, S.mix, S.split));
+      const m = g.match(/^(\d+)모둠$/);
+      $('gname').value = m ? `${+m[1] + 1}모둠` : '';
+      render();
+    };
+
+    $('ex').onclick = () => {
+      S.recs = [
+        ['예시 1', 5, 8],
+        ['예시 2', 3, 8],
+        ['예시 3', 9, 8],
+        ['예시 4', 5, 5],
+        ['예시 5', 5, 10]
+      ].map(a => rec(...a));
+      render();
+    };
+
+    $('clr').onclick = () => {
+      S.recs = [];
+      $('gname').value = '1모둠';
+      render();
+    };
+
+    $('rows').onclick = e => {
+      const b = e.target.closest('.del');
+      if (b) {
+        S.recs.splice(+b.dataset.i, 1);
+        render();
+      }
+    };
+
+    document.addEventListener('keydown', e => {
+      if (!S.me || S.tab !== 1 || e.target.tagName === 'INPUT') return;
+      if (e.key === 'ArrowRight' && S.r < R.length) {
+        S.r++;
+        render();
+      }
+      if (e.key === 'ArrowLeft' && S.r > 1) {
+        S.r--;
+        render();
+      }
+    });
+  }
+
+  hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
+}
+</script>
+<!-- 전자칠판 및 다양한 화면 비율 자동 맞춤 스케일러 (768px 이하 모바일에서는 1:1 비율 유지) -->
+<script>
+{
+  const B = document.getElementById('fitbox');
+  const F = document.getElementById('fit');
+  const SMIN = 0.5;
+  let busy = false, q = 0, pk = '', ps = 9, pw = 0, ph = 0;
+
+  const key = () => ['s0', 's1', 's2', 's3'].map(i => {
+    const e = document.getElementById(i);
+    return e && !e.hidden ? i : '';
+  }).join('');
+
+  const at = (s, W) => {
+    const w = W / s;
+    F.style.width = w + 'px';
+    F.style.setProperty('--vw', w / 100 + 'px');
+    return F.offsetHeight * s;
+  };
+
+  function fit() {
+    busy = true;
+    const W = document.documentElement.clientWidth;
+    const H = window.innerHeight - document.querySelector('header').offsetHeight;
+
+    // 모바일(768px 이하) 접속 시 강제 축소(scale)를 해제하고 1:1 실제 크기로 표시
+    if (W <= 768) {
+      F.style.width = '100%';
+      F.style.setProperty('--vw', W / 100 + 'px');
+      F.style.transform = 'none';
+      const h = F.offsetHeight;
+      B.style.height = Math.ceil(h) + 'px';
+      document.documentElement.classList.add('fitscroll');
+      pk = key();
+      ps = 1;
+      pw = W;
+      ph = H;
+      requestAnimationFrame(() => (busy = false));
+      return;
+    }
+
+    let lo = SMIN, hi = Math.max(1, W / 1200), s = SMIN;
+
+    if (at(hi, W) <= H) s = hi;
+    else if (at(lo, W) > H) s = lo;
+    else {
+      for (let i = 0; i < 9; i++) {
+        const m = (lo + hi) / 2;
+        if (at(m, W) <= H) {
+          s = m;
+          lo = m;
+        } else {
+          hi = m;
+        }
+      }
+    }
+
+    const k = key();
+    if (k === pk && W === pw && H === ph && ps < s) s = ps;
+    pk = k;
+    ps = s;
+    pw = W;
+    ph = H;
+
+    const h = at(s, W);
+    F.style.transform = `scale(${s})`;
+    B.style.height = Math.ceil(h) + 'px';
+    document.documentElement.classList.toggle('fitscroll', h > H + 1);
+    requestAnimationFrame(() => (busy = false));
+  }
+
+  const go = () => {
+    if (busy) return;
+    cancelAnimationFrame(q);
+    q = requestAnimationFrame(fit);
+  };
+
+  new MutationObserver(go).observe(F, {
+    subtree: true,
+    childList: true,
+    characterData: true,
+    attributes: true,
+    attributeFilter: ['hidden', 'class', 'value']
+  });
+  addEventListener('resize', go);
+  F.addEventListener('input', go);
+  if (document.fonts) document.fonts.ready.then(go);
+  fit();
+}
+</script>
+</body>
+</html>
